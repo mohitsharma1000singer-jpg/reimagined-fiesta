@@ -1,0 +1,66 @@
+{
+ "name": "Build AI Study APK",
+ "on": {
+  "push": {
+   "paths": [
+    "**.txt"
+   ]
+  },
+  "workflow_dispatch": {}
+ },
+ "permissions": {
+  "contents": "write"
+ },
+ "jobs": {
+  "build": {
+   "runs-on": "ubuntu-latest",
+   "timeout-minutes": 45,
+   "steps": [
+    {
+     "uses": "actions/checkout@v4"
+    },
+    {
+     "uses": "actions/setup-java@v4",
+     "with": {
+      "distribution": "temurin",
+      "java-version": "17"
+     }
+    },
+    {
+     "name": "Unpack code",
+     "run": "f=$(grep -rl --include=*.txt AIAPP_SELF_EXTRACT_MARKER . | head -n 1); echo \"using $f\"; python3 \"$f\""
+    },
+    {
+     "uses": "gradle/actions/setup-gradle@v4",
+     "with": {
+      "gradle-version": "8.7"
+     }
+    },
+    {
+     "name": "Build APK",
+     "working-directory": "proj",
+     "run": "gradle assembleDebug --no-daemon --stacktrace"
+    },
+    {
+     "name": "Collect APK",
+     "run": "mkdir -p out && cp proj/app/build/outputs/apk/debug/*.apk out/AI-Study-Chat.apk"
+    },
+    {
+     "uses": "actions/upload-artifact@v4",
+     "with": {
+      "name": "AI-Study-APK",
+      "path": "out/AI-Study-Chat.apk"
+     }
+    },
+    {
+     "name": "Publish release",
+     "continue-on-error": true,
+     "env": {
+      "GH_TOKEN": "${{ github.token }}"
+     },
+     "run": "gh release create \"build-$GITHUB_RUN_NUMBER\" out/AI-Study-Chat.apk --title \"AI Study build\" --notes \"APK\" --latest"
+    }
+   ]
+  }
+ }
+}
